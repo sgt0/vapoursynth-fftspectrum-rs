@@ -3,14 +3,17 @@ use std::ffi::{CStr, CString, c_void};
 use const_str::cstr;
 use ndarray::{Array, ArrayViewMut, ShapeBuilder, s};
 use rustfft::{FftDirection, FftPlanner, num_complex::Complex};
-use vapours::{frame::VapoursVideoFrame, vs_enums::GRAYS};
+use vapours::{
+  frame::{VapoursVideoFrame, VapoursVideoFrameMut},
+  vs_enums::GRAYS,
+};
 use vapoursynth4_rs::{
   SampleType,
   core::CoreRef,
   declare_plugin,
   frame::{FrameContext, VideoFrame},
   key,
-  map::MapRef,
+  map::{MapMut, MapRef},
   node::{
     ActivationReason, Dependencies, Filter, FilterDependency, Node, RequestPattern, VideoNode,
   },
@@ -33,9 +36,9 @@ impl Filter for FftSpectrumFilter {
 
   fn create(
     input: MapRef<'_>,
-    output: MapRef<'_>,
-    _data: Option<Box<Self::FilterData>>,
-    mut core: CoreRef<'_>,
+    mut output: MapMut<'_>,
+    _data: Option<&Self::FilterData>,
+    core: CoreRef<'_>,
   ) -> Result<(), Self::Error> {
     let Ok(node) = input.get_video_node(key!(c"clip"), 0) else {
       return Err(cstr!("fftspectrum_rs: failed to get clip.").to_owned());
@@ -68,7 +71,7 @@ impl Filter for FftSpectrumFilter {
     vi.format = GRAYS;
 
     core.create_video_filter(
-      output,
+      &mut output,
       cstr!("FFTSpectrum"),
       &vi,
       Box::new(filter),
@@ -184,7 +187,7 @@ impl Filter for FftSpectrumFilter {
           .slice_mut(s![half_height.., half_width..])
           .zip_mut_with(&top_left, scale);
 
-        return Ok(Some(dst));
+        return Ok(Some(dst.freeze()));
       }
       ActivationReason::Error => {}
     }
